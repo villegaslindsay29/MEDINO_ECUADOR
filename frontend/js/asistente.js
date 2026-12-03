@@ -141,9 +141,9 @@ function addTyping() {
   wrapper.innerHTML = '<div class="message-bubble typing" aria-label="ALBA está respondiendo"><span></span><span></span><span></span></div>'; messages.appendChild(wrapper); messages.scrollTop = messages.scrollHeight;
 }
 
-async function sendMessage(text, selectedDisease = null) {
+async function sendMessage(text, selectedDisease = null, retry = false) {
   const message = text.trim(); if (loading || message.length < 3) return;
-  quickPrompts?.remove(); quickPrompts = null; document.querySelector(".chat-empty")?.remove(); document.querySelector("#dynamic-prompts")?.remove(); addTextMessage(message, "user"); input.value = "";
+  quickPrompts?.remove(); quickPrompts = null; document.querySelector(".chat-empty")?.remove(); document.querySelector("#dynamic-prompts")?.remove(); if (!retry) addTextMessage(message, "user"); input.value = "";
   if (emergencyPattern.test(message)) {
     const data = { orientation: "Lo que describes podría ser una emergencia. Llama al ECU 911 ahora o acude inmediatamente a emergencias.", actions: ["Pide ayuda a una persona cercana", "No conduzcas si estás débil o confundido"], warnings: ["No esperes una respuesta adicional en línea"], question: null, quickReplies: [], urgency: "emergencia" };
     addAlbaResponse(data); history.push({ role: "user", content: message }, { role: "assistant", content: data.orientation }); return;
@@ -154,17 +154,30 @@ async function sendMessage(text, selectedDisease = null) {
   try {
     const userSymptoms = parseSymptomsFromMessage(message);
     const response = await fetch("/api/assistant", { method: "POST", signal: activeRequest.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, ageRange: ageRange.value, history: history.slice(-6), selectedDisease, symptoms: userSymptoms }) });
-    const data = await response.json(); if (!response.ok) throw new Error(data.error || "No fue posible obtener una respuesta.");
+    const data = await response.json().catch(() => { throw new Error("El servicio de ALBA no respondió correctamente. Puedes reintentar la consulta."); }); if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "No fue posible obtener una respuesta.");
     if (version !== conversationVersion) return;
     document.querySelector("#typing-message")?.remove(); addAlbaResponse(data);
     const suggestedNames = data.suggestedDiseases?.map((item) => item.nombre).join(", ");
     const symptomsInfo = userSymptoms.length > 0 ? `Síntomas analizados: ${userSymptoms.join(", ")}. ` : "";
-    const summary = [data.orientation, data.question, suggestedNames ? `Enfermedades sugeridas: ${suggestedNames}.` : "", data.savedDisease ? ` ${data.savedDisease ? "Guardada." : ""}` : ""].filter(Boolean).join(" "); history.push({ role: "user", content: message }, { role: "assistant", content: summary }); history = history.slice(-6);
+    const summary = [data.orientation, data.question, suggestedNames ? `Enfermedades sugeridas: ${suggestedNames}.` : "", data.savedDisease ? ` ${data.savedDisease ? "Guardada." : ""}` : ""].filter(Boolean).join(" ").slice(0, 1500); history.push({ role: "user", content: message }, { role: "assistant", content: summary }); history = history.slice(-6);
   } catch (error) {
     if (version !== conversationVersion || error.name === "AbortError") return;
     document.querySelector("#typing-message")?.remove();
-    addTextMessage(error.message || "No fue posible conectar con ALBA.", "assistant");
-    input.value = message;
+    const errorBubble = createMessage("assistant");
+    errorBubble.setAttribute("role", "alert");
+    const copy = document.createElement("p");
+    copy.textContent = error instanceof TypeError ? "No pudimos conectar con ALBA. Comprueba tu conexión y reintenta." : error.message || "No fue posible conectar con ALBA.";
+    const retryButton = document.createElement("button");
+    retryButton.type = "button"; retryButton.className = "quick-prompt"; retryButton.textContent = "Reintentar consulta";
+    const failedHistoryLength = history.length;
+    retryButton.addEventListener("click", () => {
+      if (loading) return;
+      const sameTurn = history.length === failedHistoryLength;
+      errorBubble.closest(".message").remove();
+      sendMessage(message, selectedDisease, sameTurn);
+    });
+    errorBubble.append(copy, retryButton);
+    messages.scrollTop = messages.scrollHeight;
   } finally {
     if (version === conversationVersion) { activeRequest = null; setBusy(false); input.focus(); }
   }

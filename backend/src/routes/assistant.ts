@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { askGemini } from "../services/gemini.js";
+import { GeminiRequestError } from "../services/gemini-request.js";
 
 const router = Router();
 
@@ -41,14 +42,25 @@ router.post("/", async (req, res) => {
     res.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNKNOWN_ERROR";
-    console.error("Error del asistente:", message);
+    console.error("Error del asistente:", error instanceof GeminiRequestError ? { code: error.code, status: error.status } : message === "GEMINI_API_KEY_NOT_CONFIGURED" ? message : "ASSISTANT_INTERNAL_ERROR");
 
     if (message === "GEMINI_API_KEY_NOT_CONFIGURED") {
       res.status(503).json({ error: "El asistente todavía no tiene configurada su clave de Gemini." });
       return;
     }
 
-    res.status(502).json({ error: "No fue posible consultar al asistente. Inténtalo nuevamente en unos minutos." });
+    if (error instanceof GeminiRequestError) {
+      const messages: Record<string, string> = {
+        GEMINI_TIMEOUT: "ALBA tardó más de lo esperado. Puedes reintentar esta consulta sin volver a escribirla.",
+        GEMINI_BUSY: "El servicio de ALBA está temporalmente saturado o alcanzó su límite de uso. Inténtalo más tarde.",
+        GEMINI_CONFIGURATION: "ALBA no está disponible por un problema de configuración del servicio. El administrador debe revisarlo.",
+        GEMINI_INVALID_RESPONSE: "ALBA no pudo completar una respuesta válida. Puedes reintentar la consulta.",
+        GEMINI_REQUEST_FAILED: "No pudimos conectar con el servicio de ALBA. Puedes reintentar la consulta.",
+      };
+      res.status(error.code === "GEMINI_TIMEOUT" ? 504 : 503).json({ error: messages[error.code], code: error.code });
+      return;
+    }
+    res.status(502).json({ error: "ALBA no pudo completar esta consulta. Puedes reintentarlo más tarde." });
   }
 });
 

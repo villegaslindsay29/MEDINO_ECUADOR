@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p backend/tsconfig.json",
-    "typecheck": "tsc -p backend/tsconfig.json --noEmit"
+    "typecheck": "tsc -p backend/tsconfig.json --noEmit",
+    "test:assistant": "npm run build && node --test backend/tests/assistant.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",

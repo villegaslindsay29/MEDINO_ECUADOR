@@ -22,7 +22,9 @@ if (menuButton && navLinks) {
     if (event.key === "Escape" && navLinks.classList.contains("open")) { closeMenu(); menuButton.focus(); }
   });
   document.addEventListener("click", (event) => {
-    if (!navLinks.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
+    // The toggle replaces its icon; composedPath retains the original button
+    // even when the clicked icon is detached before this event bubbles.
+    if (!event.composedPath().includes(navLinks) && !event.composedPath().includes(menuButton)) closeMenu();
   });
   window.matchMedia("(min-width: 901px)").addEventListener("change", (event) => { if (event.matches) closeMenu(); });
 }

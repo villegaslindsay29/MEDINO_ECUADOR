@@ -74,6 +74,24 @@ El correo permitido se define en `ADMIN_EMAIL`. En la primera visita a `admin.ht
 
 ## Seguridad y alcance
 
+### Directorio de hospitales
+
+`frontend/hospitales.html` consulta una instantánea local de [Permisos de Funcionamiento de ACESS](https://www.datosabiertos.gob.ec/dataset/permisos-de-funcionamiento), bajo **CC BY 4.0** según los metadatos oficiales de 2026. Consulta: 19/11/2026; actualización del conjunto: 09/11/2026. Incluye 22 archivos mensuales de enero de 2025 a octubre de 2026, 917 unicódigos de tipología hospitalaria (incluidos hospitales del día), en 24 provincias. No es un censo completo ni verifica operación actual.
+
+Para regenerar: `python scripts/import-hospitals.py` (Python 3, sin dependencias). El importador valida columnas, categorías y fechas; reconoce UTF-8/Windows-1252, fechas de texto y seriales Excel, conserva el registro de emisión más reciente por unicódigo y guarda las URL y SHA-256 de los archivos fuente en `frontend/data/hospitales.json`. Si el nombre comercial está vacío usa la razón social y lo identifica en el detalle. No se importa RUC. Un número de permiso ausente se muestra como no indicado, sin inventarlo.
+
+La clasificación público/privado procede de `CATEGORIA`, la institución de `INSTITUCION` y la localidad de `CANTON` (no necesariamente una ciudad). Quito se muestra con su nombre corto para el cantón Distrito Metropolitano de Quito. No se infieren direcciones, teléfonos, servicios ni atención gratuita. Los enlaces a mapas son búsquedas por nombre/cantón, no coordenadas verificadas. Los filtros operan sobre todos los registros; la presentación carga 60 resultados por vez en orden alfabético español, conservando las agrupaciones por cantón/provincia. No requiere cambios en Supabase ni llamadas al proveedor de IA.
+
+### Alcance de ALBA y fallos del proveedor
+
+ALBA utiliza una lista editorial conservadora en `backend/src/services/ecuador-scope.ts`. No es un registro epidemiológico ni una lista exhaustiva de las enfermedades existentes en Ecuador. Un nombre fuera de esta lista no se sugiere ni se registra automáticamente, aunque lo proponga el modelo o aparezca en el catálogo. Su ausencia se comunica como falta de verificación, nunca como prueba de que la enfermedad no existe en el país. Las consultas generales por síntomas siguen permitidas y las emergencias tienen prioridad.
+
+La lista requiere mantenimiento editorial con fuentes oficiales. Como referencia para revisar enfermedades vectoriales y tuberculosis: [Gaceta vectorial MSP, SE 44 de 2026](https://www.salud.gob.ec/wp-content/uploads/2026/11/ETV_Gaceta_44.pdf) y [Gacetas de tuberculosis del MSP](https://www.salud.gob.ec/gacetas-tuberculosis-2026). Estas referencias no avalan automáticamente todos los nombres de la lista ni describen brotes en tiempo real.
+
+Las peticiones a Gemini tienen como máximo dos intentos por generación y un presupuesto compartido de tiempo (28 segundos para la respuesta y hasta 7 segundos para investigación opcional). Se reintentan fallos temporales y respuestas inválidas antes de procesar o guardar datos; no se reintentan escrituras ni errores de credenciales/configuración. El cliente ofrece reintentar la consulta sin duplicar el mensaje del usuario. Vercel se configura con una duración máxima de 60 segundos. Los tiempos de PostgreSQL también influyen en la duración total y no quedan cubiertos por el presupuesto del proveedor.
+
+Pruebas sin llamadas reales a Gemini ni escrituras en Supabase: `npm run test:assistant`. Para confirmar la causa de un fallo anterior en producción se necesitan los registros de Vercel: no basta con que la clave aparezca configurada.
+
 - Las claves de Gemini, PostgreSQL y demás secretos permanecen en el backend.
 - `backend/.env` está excluido de GitHub.
 - Las consultas y datos se validan antes de llegar a Gemini o PostgreSQL.

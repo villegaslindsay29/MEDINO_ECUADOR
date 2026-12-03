@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Busca hospitales públicos y privados de Ecuador por nombre, ciudad o cantón y provincia. Directorio basado en registros oficiales de ACESS.">
+  <title>Hospitales | MedInfo Ecuador</title>
+  <link rel="icon" href="assets/medinfo-logo.png" type="image/png">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/reference.css">
+  <link rel="stylesheet" href="css/hospitales.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/hospitales.js" defer></script>
+</head>
+<body class="hospitals-page">
+  <a class="skip-link" href="#contenido">Ir al contenido</a>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegación principal">
+      <a class="brand" href="index.html" aria-label="MedInfo Ecuador, inicio"><img class="brand-symbol" src="assets/medinfo-logo.png" alt=""><span class="brand-wordmark"><strong>MedInfo</strong> Ecuador</span></a>
+      <button class="menu-toggle" type="button" data-menu-toggle aria-label="Abrir menú" aria-expanded="false"><i class="ph ph-list" aria-hidden="true"></i></button>
+      <div class="nav-links" data-nav-links><a class="nav-link" href="index.html">Inicio</a><a class="nav-link" href="enfermedades.html">Enfermedades</a><a class="nav-link active" href="hospitales.html">Hospitales</a><a class="nav-link" href="mapa.html">Mapa</a><a class="nav-link" href="admin.html">Administración</a><a class="nav-link cta" href="asistente.html">Consultar ALBA</a></div>
+    </nav>
+  </header>
+  <main id="contenido">
+    <section class="hospital-hero">
+      <div class="container hospital-intro">
+        <div><p class="eyebrow">Directorio de salud · Ecuador</p><h1>Encuentra un hospital.<br><span>Empieza por tu ciudad.</span></h1><p>Consulta registros públicos y privados, organizados por localidad.</p></div>
+        <aside class="hospital-emergency"><i class="ph ph-first-aid-kit" aria-hidden="true"></i><strong>¿Es una emergencia?</strong><p>No esperes a buscar en el directorio.</p><a href="tel:911">Llama al ECU 911 <i class="ph ph-arrow-up-right" aria-hidden="true"></i></a></aside>
+      </div>
+    </section>
+    <section class="hospital-filters container" aria-label="Buscar hospitales">
+      <div class="hospital-filter-grid">
+        <div class="filter-field"><label for="hospital-search">Hospital, ciudad o cantón</label><div class="field-wrap"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input class="search-input" id="hospital-search" type="search" placeholder="Ejemplo: Guayaquil, Quito o un hospital" maxlength="120"></div></div>
+        <div class="filter-field"><label for="hospital-province">Provincia</label><select id="hospital-province"><option value="">Todas las provincias</option></select></div>
+        <div class="filter-field"><label for="hospital-sector">Público o privado</label><select id="hospital-sector"><option value="">Todos los sectores</option><option value="publico">Públicos</option><option value="privado">Privados</option></select></div>
+      </div>
+    </section>
+    <section class="hospital-directory container" aria-label="Resultados del directorio">
+      <div class="hospital-results-heading"><h2>Hospitales por localidad</h2></div>
+      <div id="hospital-groups" aria-busy="true"><div class="hospital-loading" aria-hidden="true"></div><div class="hospital-loading" aria-hidden="true"></div></div>
+      <div id="hospital-empty" class="hospital-empty" hidden><i class="ph ph-magnifying-glass" aria-hidden="true"></i><h3>No encontramos coincidencias</h3><p>Prueba con otro nombre o cambia la provincia o el sector. La ausencia de registros no significa que no existan hospitales allí.</p></div>
+      <div id="hospital-error" class="hospital-empty" role="alert" hidden><h3>No pudimos cargar el directorio</h3><p>Comprueba tu conexión e inténtalo de nuevo.</p><button class="button button-primary" id="retry-hospitals" type="button">Reintentar</button></div>
+      <div class="hospital-more"><button class="button button-secondary" id="more-hospitals" type="button" hidden>Mostrar más hospitales</button></div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="hospital-modal" role="dialog" aria-modal="true" aria-labelledby="hospital-modal-title"><article class="modal"><button class="modal-close" type="button" aria-label="Cerrar información"><i class="ph ph-x" aria-hidden="true"></i></button><div id="hospital-modal-content"></div></article></div>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div><a class="brand" href="index.html" aria-label="MedInfo Ecuador, inicio"><img class="brand-symbol" src="assets/medinfo-logo.png" alt=""><span class="brand-wordmark"><strong>MedInfo</strong> Ecuador</span></a><p class="footer-about">Información educativa sobre salud en Ecuador. Ante una emergencia, llama al ECU 911.</p></div><div class="footer-col"><h3>Explorar</h3><a href="index.html">Inicio</a><a href="enfermedades.html">Enfermedades</a><a href="mapa.html">Mapa</a><a href="asistente.html">ALBA</a></div><div class="footer-col"><h3>Fuentes</h3><a href="https://www.datosabiertos.gob.ec/dataset/permisos-de-funcionamiento" target="_blank" rel="noopener noreferrer">ACESS</a><a href="https://www.salud.gob.ec/" target="_blank" rel="noopener">MSP Ecuador</a><a href="https://www.iess.gob.ec/es/mapa-de-unidades-medicas" target="_blank" rel="noopener">IESS</a></div></div><div class="footer-bottom"><span>© <span data-year></span> MedInfo Ecuador.</span><span>No reemplaza una consulta médica.</span></div></div></footer>
+</body>
+</html>

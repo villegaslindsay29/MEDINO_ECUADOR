@@ -31,7 +31,9 @@ function updateStats() {
 }
 
 function render() {
-  list.innerHTML = diseases.map((disease) => `
+  const alphabetical = new Intl.Collator("es", { sensitivity: "base", numeric: true });
+  const sortedDiseases = [...diseases].sort((a, b) => alphabetical.compare(a.nombre, b.nombre));
+  list.innerHTML = sortedDiseases.map((disease) => `
     <article class="admin-row" role="listitem">
       <div class="admin-item-main"><div class="admin-item-heading"><span class="admin-file-icon" aria-hidden="true"><i class="ph ph-file-text"></i></span><div><strong>${window.escapeHTML(disease.nombre)}</strong><span class="admin-specialty">${window.escapeHTML(disease.especialista)}</span></div></div><p class="admin-summary">${window.escapeHTML(disease.resumen)}</p><div class="admin-state-list"><span class="admin-publication ${disease.publicada ? "is-published" : "is-hidden"}"><i class="ph ph-${disease.publicada ? "eye" : "eye-slash"}" aria-hidden="true"></i>${disease.publicada ? "Publicada" : "No publicada"}</span>${disease.estado_revision === "pendiente" ? '<span class="admin-review"><i class="ph ph-clock" aria-hidden="true"></i> Pendiente de revisión</span>' : ""}</div></div>
       <span class="admin-category" data-label="Categoría"><span>${window.escapeHTML(disease.categoria)}</span></span><span class="admin-zone" data-label="Zona"><span>${window.escapeHTML(disease.zona)}</span></span>

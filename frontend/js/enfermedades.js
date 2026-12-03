@@ -84,7 +84,10 @@ function render() {
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(disease);
   });
-  grid.innerHTML = [...groups].map(([name, items], index) => `
+  const alphabetical = new Intl.Collator("es", { sensitivity: "base", numeric: true });
+  const sortedGroups = [...groups].sort(([a], [b]) => alphabetical.compare(a, b));
+  sortedGroups.forEach(([, items]) => items.sort((a, b) => alphabetical.compare(a.nombre, b.nombre)));
+  grid.innerHTML = sortedGroups.map(([name, items], index) => `
     <section class="category-collection" aria-labelledby="category-title-${index}">
       <header class="collection-heading"><h2 id="category-title-${index}">${window.escapeHTML(name)}</h2><span>${items.length} ${items.length === 1 ? "enfermedad" : "enfermedades"}</span></header>
       <div class="disease-carousel" id="category-track-${index}" role="region" aria-label="Enfermedades: ${window.escapeHTML(name)}" tabindex="0">${items.map(compactCard).join("")}</div>
