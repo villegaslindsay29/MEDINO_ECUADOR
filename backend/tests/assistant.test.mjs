@@ -7,7 +7,7 @@ import { isEcuadorDisease } from "../dist/services/ecuador-scope.js";
 
 const endpoint = "https://example.invalid/gemini";
 
-test("ALBA en pausa: responde sin contenido ni llamadas al modelo", async (t) => {
+test("ALBA sin servicio: muestra error de conexión sin llamar al modelo", async (t) => {
   process.env.GEMINI_API_KEY = "test-not-real";
   process.env.DATABASE_URL = "postgresql://unused:unused@localhost/unused";
   const { default: assistantRouter } = await import("../dist/routes/assistant.js");
@@ -25,8 +25,8 @@ test("ALBA en pausa: responde sin contenido ni llamadas al modelo", async (t) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message: "Información sobre dengue", ageRange: "18-39", history: [] }),
   });
-  assert.equal(response.status, 204);
-  assert.equal(await response.text(), "");
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "No se pudo conectar con el servicio de IA. Inténtalo más tarde.");
   assert.equal(modelCalls, 0);
 });
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });

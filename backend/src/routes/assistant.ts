@@ -27,7 +27,7 @@ const requestSchema = z.object({
 
 router.post("/", async (req, res) => {
   if (!config.assistantEnabled) {
-    res.status(204).end();
+    res.status(503).json({ error: "No se pudo conectar con el servicio de IA. Inténtalo más tarde." });
     return;
   }
 
