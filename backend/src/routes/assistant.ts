@@ -27,10 +27,7 @@ const requestSchema = z.object({
 
 router.post("/", async (req, res) => {
   if (!config.assistantEnabled) {
-    res.status(503).json({
-      code: "ASSISTANT_DISABLED",
-      error: "ALBA está desactivada temporalmente. Puedes seguir consultando Enfermedades, Hospitales y el Mapa.",
-    });
+    res.status(204).end();
     return;
   }
 

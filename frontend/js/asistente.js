@@ -154,6 +154,10 @@ async function sendMessage(text, selectedDisease = null, retry = false) {
   try {
     const userSymptoms = parseSymptomsFromMessage(message);
     const response = await fetch("/api/assistant", { method: "POST", signal: activeRequest.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, ageRange: ageRange.value, history: history.slice(-6), selectedDisease, symptoms: userSymptoms }) });
+    if (response.status === 204) {
+      if (version === conversationVersion) document.querySelector("#typing-message")?.remove();
+      return;
+    }
     const data = await response.json().catch(() => { throw new Error("El servicio de ALBA no respondió correctamente. Puedes reintentar la consulta."); }); if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "No fue posible obtener una respuesta.");
     if (version !== conversationVersion) return;
     document.querySelector("#typing-message")?.remove(); addAlbaResponse(data);
