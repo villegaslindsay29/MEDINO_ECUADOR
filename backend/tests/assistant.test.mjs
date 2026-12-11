@@ -1,10 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
+import express from "express";
 import { requestGemini, GeminiRequestError } from "../dist/services/gemini-request.js";
 import { isEcuadorDisease } from "../dist/services/ecuador-scope.js";
 
 const endpoint = "https://example.invalid/gemini";
+
+test("ALBA desactivada: responde 503 sin invocar el modelo", async (t) => {
+  process.env.GEMINI_API_KEY = "test-not-real";
+  process.env.DATABASE_URL = "postgresql://unused:unused@localhost/unused";
+  const { default: assistantRouter } = await import("../dist/routes/assistant.js");
+  const originalFetch = globalThis.fetch;
+  let modelCalls = 0;
+  globalThis.fetch = async () => { modelCalls++; throw new Error("No debe llamar al modelo"); };
+  const app = express();
+  app.use(express.json());
+  app.use("/api/assistant", assistantRouter);
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => { globalThis.fetch = originalFetch; server.close(); });
+  await new Promise(resolve => server.once("listening", resolve));
+  const response = await originalFetch(`http://127.0.0.1:${server.address().port}/api/assistant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Información sobre dengue", ageRange: "18-39", history: [] }),
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "ASSISTANT_DISABLED");
+  assert.equal(modelCalls, 0);
+});
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 const modelReply = (overrides = {}) => json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
   scope: "ecuador", requestedDisease: null, orientation: "Orientación educativa para Ecuador.", actions: [], warnings: [], question: null,

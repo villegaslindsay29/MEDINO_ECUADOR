@@ -1,4 +1,5 @@
 export const config = {
+  assistantEnabled: false, // Pausa temporal de ALBA; conservar el modelo y la clave para reactivarlo.
   adminEmail: (process.env.ADMIN_EMAIL?.trim() || "villegaslindsay29@gmail.com").toLowerCase(),
   supabaseUrl: process.env.SUPABASE_URL?.trim() || "https://rwxssihkseyrgjqphhci.supabase.co",
   supabasePublishableKey:

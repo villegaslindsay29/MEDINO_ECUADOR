@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { config } from "../config.js";
 import { askGemini } from "../services/gemini.js";
 import { GeminiRequestError } from "../services/gemini-request.js";
 
@@ -25,6 +26,14 @@ const requestSchema = z.object({
 });
 
 router.post("/", async (req, res) => {
+  if (!config.assistantEnabled) {
+    res.status(503).json({
+      code: "ASSISTANT_DISABLED",
+      error: "ALBA está desactivada temporalmente. Puedes seguir consultando Enfermedades, Hospitales y el Mapa.",
+    });
+    return;
+  }
+
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "La consulta contiene datos incompletos o inválidos." });
