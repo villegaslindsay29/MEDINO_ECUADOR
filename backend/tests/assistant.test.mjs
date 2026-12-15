@@ -11,6 +11,10 @@ test("ALBA sin servicio: muestra error de conexión sin llamar al modelo", async
   process.env.GEMINI_API_KEY = "test-not-real";
   process.env.DATABASE_URL = "postgresql://unused:unused@localhost/unused";
   const { default: assistantRouter } = await import("../dist/routes/assistant.js");
+  const { config } = await import("../dist/config.js");
+  assert.equal(config.assistantEnabled, true);
+  config.assistantEnabled = false;
+  t.after(() => { config.assistantEnabled = true; });
   const originalFetch = globalThis.fetch;
   let modelCalls = 0;
   globalThis.fetch = async () => { modelCalls++; throw new Error("No debe llamar al modelo"); };
