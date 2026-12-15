@@ -93,33 +93,52 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
   assert.equal(isEcuadorDisease("DENGUE"), true);
   assert.equal(isEcuadorDisease("Depresión"), true);
   assert.equal(isEcuadorDisease("Ébola"), false);
-  await t.test("ébola se rechaza sin pedir a Gemini ni guardar", async () => {
-    globalThis.fetch = async () => { throw Error("No debe llamar al proveedor"); };
+  await t.test("una enfermedad fuera de lista recibe orientación sin guardarse", async () => {
+    globalThis.fetch = async () => modelReply({ requestedDisease: "Ébola", orientation: "Información general, sin afirmar presencia en Ecuador." });
     const result = await askGemini("¿Qué es el ébola?", "no-indicar", []);
-    assert.match(result.orientation, /no demuestra que no exista/i);
+    assert.match(result.orientation, /Información general/);
     assert.equal(result.savedDisease, null); assert.deepEqual(result.suggestedDiseases, []);
   });
   await t.test("emergencia tiene prioridad sobre geografía", async () => {
     const result = await askGemini("Creo que es ébola y no puedo respirar", "no-indicar", []);
     assert.equal(result.urgency, "emergencia"); assert.match(result.orientation, /911/);
   });
-  await t.test("selección explícita fuera del alcance se rechaza", async () => {
+  await t.test("selección fuera de la lista conversa, pero no crea una ficha", async () => {
+    globalThis.fetch = async () => modelReply({ orientation: "Puedo explicar el tema aunque no cree una ficha." });
     const result = await askGemini("Agrega esta ficha", "no-indicar", [], { nombre: "Enfermedad no validada", categoria: "Otra" });
-    assert.equal(result.discoveredDisease, null); assert.match(result.orientation, /alcance revisado/);
+    assert.equal(result.discoveredDisease, null); assert.match(result.orientation, /Puedo explicar/);
   });
-  await t.test("enfermedad nombrada fuera de lista no confía en scope del modelo", async () => {
+  await t.test("enfermedad nombrada fuera de lista no bloquea la conversación", async () => {
     globalThis.fetch = async () => modelReply({ requestedDisease: "Marburgo" });
     const result = await askGemini("Háblame de Marburgo", "no-indicar", []);
-    assert.match(result.orientation, /alcance revisado/);
+    assert.equal(result.orientation, "Orientación educativa para Ecuador.");
+    assert.equal(result.savedDisease, null);
   });
-  await t.test("síntomas generales no se rechazan; sugerencias ajenas se filtran", async () => {
+  await t.test("estrés y sus tipos no requieren estar en una lista editorial", async () => {
+    globalThis.fetch = async (_url, options) => {
+      const prompt = JSON.parse(options.body);
+      assert.match(prompt.systemInstruction.parts[0].text, /estrés y sus tipos/);
+      assert.match(prompt.contents.at(-1).parts[0].text, /NO limita las consultas/);
+      return modelReply({ requestedDisease: "Estrés", orientation: "El estrés es una respuesta que puede ser aguda o crónica." });
+    };
+    const result = await askGemini("¿Qué tipos de estrés hay?", "no-indicar", []);
+    assert.match(result.orientation, /aguda o crónica/);
+    assert.equal(result.savedDisease, null);
+  });
+  await t.test("términos ambiguos permiten pedir aclaración", async () => {
+    globalThis.fetch = async () => modelReply({ question: "¿Puedes aclarar el término?", quickReplies: ["Síntomas", "Prevención"] });
+    const result = await askGemini("¿Qué es xyzsalud?", "no-indicar", []);
+    assert.equal(result.question, "¿Puedes aclarar el término?");
+    assert.equal(result.savedDisease, null);
+  });
+  await t.test("sugerencias educativas no se limitan a la lista de creación", async () => {
     globalThis.fetch = async () => modelReply({ suggestedDiseases: [
       { nombre: "Ébola", categoria: "Otra", motivo: "No autorizada", matchingSymptoms: [] },
       { nombre: "Dengue", categoria: "Vectorial", motivo: "Consulta educativa", matchingSymptoms: [] },
     ] });
     const result = await askGemini("Tengo fiebre", "no-indicar", []);
     assert.equal(result.orientation, "Orientación educativa para Ecuador.");
-    assert.deepEqual(result.suggestedDiseases.map(x => x.nombre), ["Dengue"]);
+    assert.deepEqual(new Set(result.suggestedDiseases.map(x => x.nombre)), new Set(["Ébola", "Dengue"]));
   });
   await t.test("respuesta estructurada incompleta se reintenta antes de procesarla", async () => {
     let calls = 0; globalThis.fetch = async () => ++calls === 1 ? json({ candidates: [] }) : modelReply();
@@ -134,7 +153,7 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
     assert.equal(result.savedDisease, null); assert.equal(result.discoveredDisease, null);
   });
   assert.equal(writes, 0);
-  await t.test("un fallo recuperable no duplica el guardado de una ficha permitida", async () => {
+  await t.test("solo una selección explícita guarda una propuesta pendiente, sin publicar", async () => {
     const disease = {
       id: "dengue", nombre: "Dengue", categoria: "Vectorial", especialista: "Infectología", resumen: "Ficha simulada para prueba.",
       sintomas: ["Fiebre"], prevencion: ["Evitar criaderos"], alertas: ["Sangrado"], provincias: ["Guayas"], zona: "Todo el país", color: "green",
@@ -146,11 +165,26 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
     };
     pg.Pool.prototype.query = async function (sql) {
       if (/^select/i.test(sql.trim())) return { rows: [] };
-      writes++; return { rows: [disease] };
+      writes++; return { rows: [{ ...disease, publicada: false }] };
     };
-    let calls = 0; globalThis.fetch = async () => ++calls === 1 ? json({}, 503) : modelReply({ requestedDisease: "Dengue", discoveredDisease: disease });
-    const result = await askGemini("Dengue", "no-indicar", []);
+    globalThis.fetch = async () => modelReply({ requestedDisease: "Dengue", discoveredDisease: disease });
+    const normal = await askGemini("Dengue", "no-indicar", []);
+    assert.equal(normal.savedDisease, null);
+    assert.equal(normal.discoveredDisease, null);
+    assert.equal(writes, 0);
+    let calls = 0; globalThis.fetch = async (_url, options) => {
+      if (JSON.parse(options.body).tools) return json({ candidates: [{ content: { parts: [{ text: "Investigación simulada" }] } }] });
+      return ++calls === 1 ? json({}, 503) : modelReply({ requestedDisease: "Dengue", discoveredDisease: disease });
+    };
+    const result = await askGemini("Dengue", "no-indicar", [], { nombre: "Dengue", categoria: "Vectorial" });
     assert.equal(result.savedDiseaseStatus, "created");
     assert.equal(calls, 2); assert.equal(writes, 1);
+    assert.equal(result.discoveredDisease.publicada, false);
+    assert.equal(result.savedDisease.publicada, false);
+    pg.Pool.prototype.query = async () => ({ rows: [{ ...disease, publicada: false }] });
+    globalThis.fetch = async () => modelReply({ discoveredDisease: disease });
+    const existing = await askGemini("Investiga Dengue", "no-indicar", [], { nombre: "Dengue", categoria: "Vectorial" });
+    assert.equal(existing.savedDiseaseStatus, "existing");
+    assert.equal(existing.savedDisease.publicada, false);
   });
 });

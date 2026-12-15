@@ -6,6 +6,7 @@ import assistantRouter from "./routes/assistant.js";
 import authRouter from "./routes/auth.js";
 import diseasesRouter from "./routes/diseases.js";
 import mapRouter from "./routes/map.js";
+import hospitalsRouter from "./routes/hospitals.js";
 import { config } from "./config.js";
 import { databaseIsReady } from "./services/database.js";
 
@@ -21,6 +22,7 @@ app.use(express.json({ limit: "20kb" }));
 app.use("/api/auth", authRouter);
 app.use("/api/diseases", diseasesRouter);
 app.use("/api/map", mapRouter);
+app.use("/api/hospitals", hospitalsRouter);
 app.use(
   "/api/assistant",
   rateLimit({

@@ -75,14 +75,23 @@
     limit += 60; render();
     groups.querySelectorAll('[data-hospital-id]')[previous]?.focus();
   });
+  async function fetchDirectory(url) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('DIRECTORY_UNAVAILABLE');
+    const snapshot = await response.json();
+    if (!Array.isArray(snapshot.hospitales) || !snapshot.hospitales.length
+      || !snapshot.hospitales.every((hospital) => ['id', 'nombre', 'nombreFuente', 'tipo', 'provincia', 'canton']
+        .every((key) => typeof hospital[key] === 'string' && hospital[key].trim())
+        && ['publico', 'privado'].includes(hospital.sector))) throw new Error('INVALID_DIRECTORY');
+    return snapshot;
+  }
   async function load() {
     error.hidden = true; empty.hidden = true; more.hidden = true;
     groups.setAttribute('aria-busy', 'true');
     try {
-      const response = await fetch('data/hospitales.json');
-      if (!response.ok) throw new Error('DIRECTORY_UNAVAILABLE');
-      const snapshot = await response.json();
-      if (!Array.isArray(snapshot.hospitales) || !snapshot.hospitales.length || !Array.isArray(snapshot.recursos)) throw new Error('INVALID_DIRECTORY');
+      let snapshot;
+      try { snapshot = await fetchDirectory('/api/hospitals'); }
+      catch { snapshot = await fetchDirectory('data/hospitales.json'); }
       data = snapshot;
       hospitals = data.hospitales.map((hospital) => ({ ...hospital, searchText: normalize([hospital.nombre, hospital.canton, hospital.provincia, hospital.institucion, hospital.tipo, locality(hospital)].join(' ')) }))
         .sort((a, b) => collator.compare(locality(a), locality(b)) || collator.compare(a.provincia, b.provincia) || collator.compare(a.nombre, b.nombre) || collator.compare(a.id, b.id));

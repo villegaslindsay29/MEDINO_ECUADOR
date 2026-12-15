@@ -123,14 +123,14 @@ function addAlbaResponse(data) {
     const text = document.createElement("div"); const strong = document.createElement("strong");
     strong.textContent = data.savedDiseaseStatus === "existing"
       ? `${data.savedDisease.nombre} ya estaba registrada`
-      : `${data.savedDisease.nombre} añadida a Enfermedades`;
+      : `${data.savedDisease.nombre} propuesta para revisión`;
     const small = document.createElement("span"); small.textContent = data.savedDisease.estado_revision === "pendiente"
-      ? `Profesional de referencia: ${data.savedDisease.especialista}. La ficha ya es visible con aviso de revisión pendiente.`
+      ? `Profesional de referencia: ${data.savedDisease.especialista}. La ficha está pendiente de revisión administrativa.`
       : `Profesional de referencia: ${data.savedDisease.especialista}.`;
     text.append(strong, small); discovery.appendChild(text);
     const links = document.createElement("div"); links.className = "discovery-links";
     links.innerHTML = `<a href="enfermedades.html?id=${encodeURIComponent(data.savedDisease.id)}">Ver en Enfermedades</a><a href="mapa.html?disease=${encodeURIComponent(data.savedDisease.id)}">Ver en el mapa</a>`;
-    discovery.appendChild(links);
+    if (data.savedDisease.publicada) discovery.appendChild(links);
     bubble.appendChild(discovery);
   }
   renderQuickReplies(data.quickReplies); messages.scrollTop = messages.scrollHeight;

@@ -27,9 +27,8 @@ where especialista is null or btrim(especialista) = '';
 alter table public.enfermedades alter column especialista set default 'Medicina general';
 alter table public.enfermedades alter column especialista set not null;
 
-update public.enfermedades
-set publicada = true
-where origen = 'ALBA' and estado_revision = 'pendiente';
+-- Las propuestas de ALBA requieren publicación explícita desde Administración.
+-- Una migración no debe publicar automáticamente fichas pendientes.
 
 alter table public.enfermedades enable row level security;
 

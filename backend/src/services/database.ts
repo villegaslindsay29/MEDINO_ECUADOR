@@ -96,3 +96,22 @@ export async function databaseIsReady(): Promise<boolean> {
     return false;
   }
 }
+
+export type Hospital = {
+  id: string;
+  nombre: string;
+  nombreFuente: string;
+  institucion: string;
+  sector: "publico" | "privado";
+  tipo: string;
+  provincia: string;
+  canton: string;
+};
+
+export async function listHospitals(): Promise<Hospital[]> {
+  const result = await requirePool().query<Hospital>(
+    `select id,nombre,nombre_fuente as "nombreFuente",institucion,sector,tipo,provincia,canton
+     from public.hospitales order by canton,provincia,nombre,id`,
+  );
+  return result.rows;
+}
