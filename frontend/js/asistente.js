@@ -123,9 +123,9 @@ function addAlbaResponse(data) {
     const text = document.createElement("div"); const strong = document.createElement("strong");
     strong.textContent = data.savedDiseaseStatus === "existing"
       ? `${data.savedDisease.nombre} ya estaba registrada`
-      : `${data.savedDisease.nombre} propuesta para revisión`;
+      : `${data.savedDisease.nombre} añadida al catálogo`;
     const small = document.createElement("span"); small.textContent = data.savedDisease.estado_revision === "pendiente"
-      ? `Profesional de referencia: ${data.savedDisease.especialista}. La ficha está pendiente de revisión administrativa.`
+      ? `Generada por ALBA · pendiente de revisión administrativa. Profesional de referencia: ${data.savedDisease.especialista}.`
       : `Profesional de referencia: ${data.savedDisease.especialista}.`;
     text.append(strong, small); discovery.appendChild(text);
     const links = document.createElement("div"); links.className = "discovery-links";

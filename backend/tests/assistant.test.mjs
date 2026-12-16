@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import express from "express";
 import { requestGemini, GeminiRequestError } from "../dist/services/gemini-request.js";
-import { isEcuadorDisease } from "../dist/services/ecuador-scope.js";
 
 const endpoint = "https://example.invalid/gemini";
 
@@ -90,9 +89,28 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
   };
   t.after(() => { globalThis.fetch = originalFetch; pg.Pool.prototype.query = originalQuery; });
   const { askGemini } = await import("../dist/services/gemini.js");
-  assert.equal(isEcuadorDisease("DENGUE"), true);
-  assert.equal(isEcuadorDisease("Depresión"), true);
-  assert.equal(isEcuadorDisease("Ébola"), false);
+  const buildDisease = (overrides = {}) => ({
+    id: "fibromialgia",
+    nombre: "Fibromialgia",
+    categoria: "Reumatología",
+    especialista: "Reumatología",
+    resumen: "Síndrome de dolor musculoesquelético generalizado con fatiga y alteraciones del sueño.",
+    sintomas: ["Dolor generalizado", "Fatiga"],
+    prevencion: ["Ejercicio suave supervisado", "Higiene del sueño"],
+    alertas: ["Dolor intenso repentino"],
+    provincias: ["Guayas"],
+    zona: "Todo el país",
+    color: "coral",
+    fuentes: [
+      { titulo: "MSP Ecuador", organismo: "MSP", url: "https://www.salud.gob.ec/fibromialgia" },
+      { titulo: "OPS", organismo: "OPS", url: "https://www.paho.org/es/fibromialgia" },
+      { titulo: "OMS", organismo: "OMS", url: "https://www.who.int/es/news-room/fact-sheets/fibromialgia" },
+    ],
+    origen: "ALBA",
+    estado_revision: "pendiente",
+    publicada: true,
+    ...overrides,
+  });
   await t.test("una enfermedad fuera de lista recibe orientación sin guardarse", async () => {
     globalThis.fetch = async () => modelReply({ requestedDisease: "Ébola", orientation: "Información general, sin afirmar presencia en Ecuador." });
     const result = await askGemini("¿Qué es el ébola?", "no-indicar", []);
@@ -103,8 +121,8 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
     const result = await askGemini("Creo que es ébola y no puedo respirar", "no-indicar", []);
     assert.equal(result.urgency, "emergencia"); assert.match(result.orientation, /911/);
   });
-  await t.test("selección fuera de la lista conversa, pero no crea una ficha", async () => {
-    globalThis.fetch = async () => modelReply({ orientation: "Puedo explicar el tema aunque no cree una ficha." });
+  await t.test("selección explícita sin datos suficientes orienta y no crea ficha", async () => {
+    globalThis.fetch = async () => modelReply({ orientation: "Puedo explicar el tema aunque no haya datos para una ficha." });
     const result = await askGemini("Agrega esta ficha", "no-indicar", [], { nombre: "Enfermedad no validada", categoria: "Otra" });
     assert.equal(result.discoveredDisease, null); assert.match(result.orientation, /Puedo explicar/);
   });
@@ -118,7 +136,7 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
     globalThis.fetch = async (_url, options) => {
       const prompt = JSON.parse(options.body);
       assert.match(prompt.systemInstruction.parts[0].text, /estrés y sus tipos/);
-      assert.match(prompt.contents.at(-1).parts[0].text, /NO limita las consultas/);
+      assert.match(prompt.contents.at(-1).parts[0].text, /no existe una lista cerrada/);
       return modelReply({ requestedDisease: "Estrés", orientation: "El estrés es una respuesta que puede ser aguda o crónica." });
     };
     const result = await askGemini("¿Qué tipos de estrés hay?", "no-indicar", []);
@@ -145,46 +163,70 @@ test("Política de Ecuador y generación con respuestas simuladas", async (t) =>
     const result = await askGemini("Tengo tos", "no-indicar", []);
     assert.equal(calls, 2); assert.equal(result.urgency, "baja");
   });
-  await t.test("no se guarda una ficha nueva fuera del alcance", async () => {
-    globalThis.fetch = async () => modelReply({ discoveredDisease: {
-      id: "ebola", nombre: "Ébola", categoria: "Otra", especialista: "Infectología", resumen: "Prueba", sintomas: [], prevencion: [], alertas: [], provincias: [], zona: "", color: "green", fuentes: [], origen: "ALBA", estado_revision: "pendiente", publicada: true,
-    } });
+  await t.test("una ficha completa sin petición explícita no se guarda", async () => {
+    globalThis.fetch = async () => modelReply({ discoveredDisease: buildDisease() });
     const result = await askGemini("Dime información", "no-indicar", []);
     assert.equal(result.savedDisease, null); assert.equal(result.discoveredDisease, null);
   });
   assert.equal(writes, 0);
-  await t.test("solo una selección explícita guarda una propuesta pendiente, sin publicar", async () => {
-    const disease = {
-      id: "dengue", nombre: "Dengue", categoria: "Vectorial", especialista: "Infectología", resumen: "Ficha simulada para prueba.",
-      sintomas: ["Fiebre"], prevencion: ["Evitar criaderos"], alertas: ["Sangrado"], provincias: ["Guayas"], zona: "Todo el país", color: "green",
-      fuentes: [
-        { titulo: "Prueba MSP", organismo: "MSP", url: "https://www.salud.gob.ec/prueba-no-consultada" },
-        { titulo: "Prueba OPS", organismo: "OPS", url: "https://www.paho.org/es/prueba-no-consultada" },
-        { titulo: "Prueba OMS", organismo: "OMS", url: "https://www.who.int/prueba-no-consultada" },
-      ], origen: "ALBA", estado_revision: "pendiente", publicada: true,
-    };
+  await t.test("cualquier enfermedad se publica con etiqueta ALBA al seleccionarla", async () => {
     pg.Pool.prototype.query = async function (sql) {
       if (/^select/i.test(sql.trim())) return { rows: [] };
-      writes++; return { rows: [{ ...disease, publicada: false }] };
+      writes++; return { rows: [buildDisease()] };
     };
-    globalThis.fetch = async () => modelReply({ requestedDisease: "Dengue", discoveredDisease: disease });
-    const normal = await askGemini("Dengue", "no-indicar", []);
-    assert.equal(normal.savedDisease, null);
-    assert.equal(normal.discoveredDisease, null);
-    assert.equal(writes, 0);
-    let calls = 0; globalThis.fetch = async (_url, options) => {
+    globalThis.fetch = async (_url, options) => {
       if (JSON.parse(options.body).tools) return json({ candidates: [{ content: { parts: [{ text: "Investigación simulada" }] } }] });
-      return ++calls === 1 ? json({}, 503) : modelReply({ requestedDisease: "Dengue", discoveredDisease: disease });
+      return modelReply({ requestedDisease: "Fibromialgia", discoveredDisease: buildDisease() });
     };
-    const result = await askGemini("Dengue", "no-indicar", [], { nombre: "Dengue", categoria: "Vectorial" });
+    const result = await askGemini("Investiga y agrega Fibromialgia", "no-indicar", [], { nombre: "Fibromialgia", categoria: "Reumatología" });
     assert.equal(result.savedDiseaseStatus, "created");
-    assert.equal(calls, 2); assert.equal(writes, 1);
-    assert.equal(result.discoveredDisease.publicada, false);
+    assert.equal(writes, 1);
+    assert.equal(result.discoveredDisease.publicada, true);
+    assert.equal(result.discoveredDisease.estado_revision, "pendiente");
+    assert.equal(result.discoveredDisease.origen, "ALBA");
+  });
+  await t.test("una provincia no listada se completa con todo el país sin inventar distribución", async () => {
+    const withoutProvince = buildDisease({ nombre: "Marburgo", id: "marburgo", provincias: ["Atlántida"] });
+    pg.Pool.prototype.query = async function (sql) {
+      if (/^select/i.test(sql.trim())) return { rows: [] };
+      writes++; return { rows: [withoutProvince] };
+    };
+    globalThis.fetch = async (_url, options) => {
+      if (JSON.parse(options.body).tools) return json({ candidates: [{ content: { parts: [{ text: "Investigación simulada" }] } }] });
+      return modelReply({ requestedDisease: "Marburgo", discoveredDisease: withoutProvince });
+    };
+    const result = await askGemini("Agrega Marburgo a MedInfo Ecuador", "no-indicar", []);
+    assert.equal(result.savedDiseaseStatus, "created");
+    assert.equal(result.discoveredDisease.provincias.length, 24);
+    assert.equal(result.discoveredDisease.zona, "Todo el país");
+  });
+  await t.test("fuentes no confiables impiden crear la ficha", async () => {
+    writes = 0;
+    const unsafe = buildDisease({ nombre: "Fiebre de Lassa", id: "fiebre-de-lassa", fuentes: [
+      { titulo: "Blog", organismo: "Blog", url: "https://example.com/lassa" },
+      { titulo: "Foro", organismo: "Foro", url: "https://example.org/lassa" },
+      { titulo: "Red social", organismo: "Red social", url: "https://example.net/lassa" },
+    ] });
+    globalThis.fetch = async (_url, options) => {
+      if (JSON.parse(options.body).tools) return json({ candidates: [{ content: { parts: [{ text: "Investigación simulada" }] } }] });
+      return modelReply({ requestedDisease: "Fiebre de Lassa", discoveredDisease: unsafe });
+    };
+    const result = await askGemini("Agrega Fiebre de Lassa", "no-indicar", [], { nombre: "Fiebre de Lassa", categoria: "Infecciosa" });
+    assert.equal(result.discoveredDisease, null);
+    assert.equal(result.savedDisease, null);
+    assert.equal(writes, 0);
+  });
+  await t.test("una ficha existente nunca se sobrescribe ni se republica", async () => {
+    writes = 0;
+    const existingDisease = buildDisease({ publicada: false });
+    pg.Pool.prototype.query = async () => ({ rows: [existingDisease] });
+    globalThis.fetch = async (_url, options) => {
+      if (JSON.parse(options.body).tools) return json({ candidates: [{ content: { parts: [{ text: "Investigación simulada" }] } }] });
+      return modelReply({ requestedDisease: "Fibromialgia", discoveredDisease: buildDisease() });
+    };
+    const result = await askGemini("Investiga y agrega Fibromialgia", "no-indicar", [], { nombre: "Fibromialgia", categoria: "Reumatología" });
+    assert.equal(result.savedDiseaseStatus, "existing");
     assert.equal(result.savedDisease.publicada, false);
-    pg.Pool.prototype.query = async () => ({ rows: [{ ...disease, publicada: false }] });
-    globalThis.fetch = async () => modelReply({ discoveredDisease: disease });
-    const existing = await askGemini("Investiga Dengue", "no-indicar", [], { nombre: "Dengue", categoria: "Vectorial" });
-    assert.equal(existing.savedDiseaseStatus, "existing");
-    assert.equal(existing.savedDisease.publicada, false);
+    assert.equal(writes, 0);
   });
 });
